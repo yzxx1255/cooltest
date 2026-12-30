@@ -1,4 +1,4 @@
-# Blogspot
+# WarNews
 
 Upload `index.html`, `style.css`, `app.js` and `posts.js`, then turn on **Settings > Pages**.
 

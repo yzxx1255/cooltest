@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Post editor</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 700px; margin: auto; padding: 20px; }
+input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-bottom: 10px; }
+button { font: inherit; padding: 6px 14px; margin: 0 6px 6px 0; cursor: pointer; }
+li { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<h1>Post editor</h1>
+<p><label>Open your current posts.js: <input id="file" type="file" accept=".js"></label></p>
+<p id="msg" role="status"></p>
+<h2 id="heading">New post</h2>
+<input id="title" placeholder="Headline" maxlength="150">
+<select id="topic"><option>Ukraine</option><option>Middle East</option><option>Africa</option><option>Asia</option><option>Analysis</option></select>
+<input id="date" type="date" aria-label="Date">
+<input id="image" placeholder="Image link or file name, optional">
+<textarea id="body" rows="12" placeholder="Write your story. Leave a blank line between paragraphs."></textarea>
+<button id="save">Add post</button><button id="clear">Clear</button>
+<h2>Your posts (<span id="count">0</span>)</h2>
+<ul id="list"></ul>
+<button id="export">Export posts.js + backup</button>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; };
+const today = () => new Date().toLocaleDateString('en-CA');
+let posts = [], editing = null, live = null, loadedOld = false;
+
+// posts.js is your own file, so it is safe to run it to read the posts.
+const read = text => new Function(text.replace(/export\s+const\s+POSTS\s*=/, 'return '))();
+
+function fill(p) {
+  editing = p ? p.id : null;
+  $('title').value = p?.title ?? '';
+  $('topic').value = p?.topic ?? 'Ukraine';
+  $('date').value = p?.date ?? today();
+  $('image').value = p?.image ?? '';
+  $('body').value = p?.body ?? '';
+  $('heading').textContent = p ? 'Edit post' : 'New post';
+  $('save').textContent = p ? 'Save changes' : 'Add post';
+}
+function show() {
+  posts.sort((a, b) => b.date.localeCompare(a.date));
+  $('list').textContent = '';
+  $('count').textContent = posts.length;
+  for (const p of posts) {
+    const li = document.createElement('li');
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit';
+    edit.onclick = () => { fill(p); $('heading').scrollIntoView(); };
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.onclick = () => {
+      if (!confirm('Delete "' + p.title + '"?')) return;
+      posts = posts.filter(x => x !== p);
+      if (editing === p.id) fill();
+      keep(); show();
+    };
+    li.append(p.date + ', ' + p.title + ' ', edit, del);
+    $('list').append(li);
+  }
+}
+function keep() {
+  try { localStorage.setItem('editor-draft', JSON.stringify({ live, posts, loadedOld })); }
+  catch { say('This browser cannot keep a draft. Export before closing.'); }
+}
+$('save').onclick = () => {
+  const p = { title: $('title').value.trim(), topic: $('topic').value, date: $('date').value || today(),
+    image: $('image').value.trim(), body: $('body').value.trim() };
+  if (!p.title || !p.body) return say('Add a headline and a story.');
+  if (editing) posts = posts.map(x => x.id === editing ? { ...x, ...p } : x);
+  else posts.push({ id: 'p' + Date.now(), ...p });
+  fill(); keep(); show();
+  say('Saved. Click Export when you are ready.');
+};
+$('clear').onclick = () => fill();
+$('file').onchange = async () => {
+  try {
+    const loaded = read(await $('file').files[0].text());
+    if (!Array.isArray(loaded)) throw new Error();
+    posts = loaded; loadedOld = true; fill(); keep(); show();
+    say('Loaded ' + posts.length + ' posts.');
+  } catch { say('Could not read that file. Choose your posts.js.'); }
+};
+$('export').onclick = () => {
+  if (!loadedOld && !confirm('You have not opened your current posts.js. Older posts will be missing if you replace it. Export anyway?')) return;
+  const file = new Blob(['export const POSTS = ' + JSON.stringify(posts, null, 2) + ';\n'], { type: 'text/javascript' });
+  for (const name of ['posts.js', 'post1.js']) {   // post1.js is the backup copy
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+  }
+};
+async function start() {
+  try {
+    const res = await fetch('posts.js', { cache: 'no-store' });
+    if (res.ok) { live = await res.text(); posts = read(live); loadedOld = true; }
+  } catch {}
+  try {
+    const d = JSON.parse(localStorage.getItem('editor-draft'));
+    if (d && (live === null || d.live === live)) { posts = d.posts; loadedOld = loadedOld || d.loadedOld; }
+  } catch {}
+  fill(); show();
+}
+start();
+</script>
+</body>
+</html>

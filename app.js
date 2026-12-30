@@ -1,6 +1,6 @@
 import { POSTS } from './posts.js';
 
-const TOPICS = ['News', 'Politics', 'Tech', 'Sport', 'Business', 'Culture'];
+const TOPICS = ['Ukraine', 'Middle East', 'Africa', 'Asia', 'Analysis'];
 const $ = id => document.getElementById(id);
 const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -13,14 +13,15 @@ function make(tag, text, className) {
 
 ['Home', ...TOPICS].forEach(name => {
   const link = make('a', name);
-  link.href = name === 'Home' ? '#/' : '#/topic/' + name;
+  link.href = name === 'Home' ? '#/' : '#/topic/' + encodeURIComponent(name);
   $('tabs').append(link);
 });
 
 function render() {
-  const [, kind, value] = location.hash.split('/');
+  const [, kind, raw] = location.hash.split('/');
+  const value = raw && decodeURIComponent(raw);
   document.querySelectorAll('nav a').forEach(a =>
-    a.classList.toggle('on', a.hash === (kind === 'topic' ? '#/topic/' + value : '#/')));
+    a.classList.toggle('on', a.hash === (kind === 'topic' ? '#/topic/' + raw : '#/')));
   const list = posts.filter(p =>
     kind === 'post' ? p.id === value : kind === 'topic' ? p.topic === value : true);
   $('feed').textContent = '';
