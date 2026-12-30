@@ -1,6 +1,6 @@
 import { POSTS } from './posts.js';
 
-const TOPICS = ['Ukraine', 'Middle East', 'Africa', 'Asia', 'Analysis'];
+const TOPICS = ['Cuba', 'Iran', 'Sudan', 'Ukraine', 'Gaza', 'Myanmar', 'Others'];
 const $ = id => document.getElementById(id);
 const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
 
